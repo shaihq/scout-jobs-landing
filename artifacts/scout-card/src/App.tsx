@@ -19,57 +19,64 @@ const MAX_BLUR = 4;
 function ScoutApp() {
   const containerRef = useRef<HTMLDivElement>(null);
   const card2Ref = useRef<HTMLDivElement>(null);
-  const revealScrollTopRef = useRef(0);
-  const [revealed, setRevealed] = useState(false);
+  const card3Ref = useRef<HTMLDivElement>(null);
+
+  // Two reveal targets: card2 center, card3 center
+  const reveal1Ref = useRef(0);
+  const reveal2Ref = useRef(0);
+
+  // Unified progress 0→1 (card1→card2) then 1→2 (card2→card3)
   const [scrollProgress, setScrollProgress] = useState(0);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     const card2 = card2Ref.current;
-    if (!container || !card2) return;
+    const card3 = card3Ref.current;
+    if (!container || !card2 || !card3) return;
 
-    const viewportH = container.clientHeight;
-    const card2Top = card2.offsetTop;
-    const card2H = card2.offsetHeight;
+    const vh = container.clientHeight;
 
-    revealScrollTopRef.current = card2Top + card2H / 2 - viewportH / 2;
+    reveal1Ref.current =
+      card2.offsetTop + card2.offsetHeight / 2 - vh / 2;
+    reveal2Ref.current =
+      card3.offsetTop + card3.offsetHeight / 2 - vh / 2;
   }, []);
 
-  // Track scroll progress 0→1 between the two card centers
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const handleScroll = () => {
-      const max = revealScrollTopRef.current;
-      if (max <= 0) return;
-      const progress = Math.min(Math.max(container.scrollTop / max, 0), 1);
-      setScrollProgress(progress);
+      const r1 = reveal1Ref.current;
+      const r2 = reveal2Ref.current;
+      const st = container.scrollTop;
+
+      let progress = 0;
+      if (r1 > 0 && st <= r1) {
+        progress = st / r1;
+      } else if (r1 > 0 && r2 > r1) {
+        progress = 1 + (st - r1) / (r2 - r1);
+      }
+      setScrollProgress(Math.min(Math.max(progress, 0), 2));
     };
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const handleReveal = () => {
-    const container = containerRef.current;
-    if (!container || revealed) return;
-    setRevealed(true);
-    container.scrollTo({ top: revealScrollTopRef.current, behavior: "smooth" });
-  };
+  // blur helpers — active card = 0px, neighbouring cards = MAX_BLUR
+  const blur1 = Math.min(scrollProgress, 1) * MAX_BLUR;
+  const blur2 = Math.abs(scrollProgress - 1) * MAX_BLUR;
+  const blur3 = Math.max(0, 2 - scrollProgress) * MAX_BLUR;
 
-  // Card 1: sharp → blurred as we scroll away
-  const card1Style = {
-    filter: `blur(${scrollProgress * MAX_BLUR}px)`,
+  const cardStyle = (blur: number) => ({
+    filter: `blur(${blur}px)`,
     transition: "filter 0.05s linear",
     willChange: "filter",
-  };
+  });
 
-  // Card 2: blurred → sharp as it comes into focus
-  const card2Style = {
-    filter: `blur(${(1 - scrollProgress) * MAX_BLUR}px)`,
-    transition: "filter 0.05s linear",
-    willChange: "filter",
+  const scrollTo = (target: number) => {
+    containerRef.current?.scrollTo({ top: target, behavior: "smooth" });
   };
 
   return (
@@ -84,9 +91,9 @@ function ScoutApp() {
         scrollbarWidth: "none",
       }}
     >
-      {/* Section 1 — card 1 centered at scrollTop=0 */}
+      {/* ── Card 1 ── centered at scrollTop=0 */}
       <div className="h-screen flex items-center justify-center px-4">
-        <div style={card1Style} className="w-full max-w-sm">
+        <div style={cardStyle(blur1)} className="w-full max-w-sm">
           <Card>
             <CardHeader>
               <CardTitle className="text-3xl font-bold leading-tight">
@@ -101,7 +108,7 @@ function ScoutApp() {
                 variant="outline"
                 size="lg"
                 className="w-full rounded-2xl"
-                onClick={handleReveal}
+                onClick={() => scrollTo(reveal1Ref.current)}
                 style={{ pointerEvents: scrollProgress > 0.5 ? "none" : "auto" }}
               >
                 WTF are you talking about?
@@ -111,13 +118,13 @@ function ScoutApp() {
         </div>
       </div>
 
-      {/* Section 2 — pulled up by PEEK_PX so card 2 peeks at the bottom */}
+      {/* ── Card 2 ── peeks PEEK_PX from bottom at scrollTop=0 */}
       <div
         className="flex items-start justify-center px-4"
         style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
       >
         <div ref={card2Ref} className="w-full max-w-sm">
-          <div style={card2Style}>
+          <div style={cardStyle(blur2)}>
             <Card>
               <CardHeader>
                 <CardDescription className="text-lg leading-relaxed">
@@ -135,8 +142,50 @@ function ScoutApp() {
                   variant="outline"
                   size="lg"
                   className="w-full rounded-2xl"
+                  onClick={() => scrollTo(reveal2Ref.current)}
+                  style={{
+                    pointerEvents:
+                      scrollProgress < 0.5 || scrollProgress > 1.5
+                        ? "none"
+                        : "auto",
+                  }}
                 >
                   Okay! Let's start!
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Card 3 ── peeks PEEK_PX from bottom when card 2 is active */}
+      <div
+        className="flex items-start justify-center px-4"
+        style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
+      >
+        <div ref={card3Ref} className="w-full max-w-sm">
+          <div style={cardStyle(blur3)}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-3xl font-bold leading-tight">
+                  Drop your resume.
+                </CardTitle>
+                <CardDescription className="text-base mt-2">
+                  No sign-ups. Just drop your resume and I'll get to work.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center gap-4">
+                <img
+                  src="/resume-drop.png"
+                  alt="Drop your resume"
+                  className="w-40 h-40 object-contain"
+                />
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full rounded-2xl"
+                >
+                  Upload resume
                 </Button>
               </CardContent>
             </Card>
