@@ -29,27 +29,30 @@ function ScoutApp() {
 
   const [scrollProgress, setScrollProgress] = useState(0);
 
-  // Phase 1 — measure card heights to derive peek amounts
+  // Single measurement pass — compute peek offsets and reveal targets analytically
   useLayoutEffect(() => {
-    const c2 = card2Ref.current;
-    const c3 = card3Ref.current;
-    if (!c2 || !c3) return;
-    setPeek2(c2.offsetHeight / 2);
-    setPeek3(c3.offsetHeight / 2);
-  }, []);
-
-  // Phase 2 — after peek offsets are applied, compute reveal targets
-  useLayoutEffect(() => {
-    if (peek2 === 0 || peek3 === 0) return;
     const container = containerRef.current;
     const c2 = card2Ref.current;
     const c3 = card3Ref.current;
     if (!container || !c2 || !c3) return;
 
     const vh = container.clientHeight;
-    reveal1Ref.current = c2.offsetTop + c2.offsetHeight / 2 - vh / 2;
-    reveal2Ref.current = c3.offsetTop + c3.offsetHeight / 2 - vh / 2;
-  }, [peek2, peek3]);
+    const card2H = c2.offsetHeight;
+    const card3H = c3.offsetHeight;
+
+    // peek2 = card2H/2  →  50% of card 2 peeks when card 1 is active
+    setPeek2(card2H / 2);
+
+    // peek3 accounts for section 2's accumulated offset:
+    //   peek3 = vh/2 - card2H/2 + card3H/2
+    // This guarantees exactly 50% of card 3 is visible when card 2 is active
+    setPeek3(vh / 2 - card2H / 2 + card3H / 2);
+
+    // Reveal targets follow analytically from the peek formulas:
+    //   reveal1 = vh/2,  reveal2 = vh
+    reveal1Ref.current = vh / 2;
+    reveal2Ref.current = vh;
+  }, []);
 
   // Scroll listener — progress 0→1→2 across all three cards
   useEffect(() => {
