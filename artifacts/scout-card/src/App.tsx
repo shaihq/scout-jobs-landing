@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 const queryClient = new QueryClient();
 
 const PEEK_PX = 180;
-const MAX_BLUR = 10;
+const MAX_BLUR = 4;
 
 function ScoutApp() {
   const containerRef = useRef<HTMLDivElement>(null);
