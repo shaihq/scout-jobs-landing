@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,23 +13,33 @@ import { Button } from "@/components/ui/button";
 
 const queryClient = new QueryClient();
 
+const PEEK_PX = 180;
+
 function ScoutApp() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const card2Ref = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
+  const [revealScrollTop, setRevealScrollTop] = useState(0);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    // Scroll down so card 2 peeks ~160px from the bottom
-    el.scrollTop = 160;
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const card2 = card2Ref.current;
+    if (!container || !card2) return;
+
+    const viewportH = container.clientHeight;
+    const card2Top = card2.offsetTop;
+    const card2H = card2.offsetHeight;
+
+    // Scroll target to center card 2 in the viewport
+    const target = card2Top + card2H / 2 - viewportH / 2;
+    setRevealScrollTop(target);
   }, []);
 
   const handleReveal = () => {
-    const el = containerRef.current;
-    if (!el || revealed) return;
+    const container = containerRef.current;
+    if (!container || revealed) return;
     setRevealed(true);
-    // Scroll to reveal card 2 fully — it sits 24px from top of section 2
-    el.scrollTo({ top: el.clientHeight - 24, behavior: "smooth" });
+    container.scrollTo({ top: revealScrollTop, behavior: "smooth" });
   };
 
   return (
@@ -44,7 +54,7 @@ function ScoutApp() {
         scrollbarWidth: "none",
       }}
     >
-      {/* Card 1 section — full viewport, card centered */}
+      {/* Section 1 — full viewport height, card 1 centered at scrollTop=0 */}
       <div className="h-screen flex items-center justify-center px-4">
         <Card className="w-full max-w-sm">
           <CardHeader>
@@ -68,26 +78,35 @@ function ScoutApp() {
         </Card>
       </div>
 
-      {/* Card 2 section — starts with a small top pad so it peeks */}
-      <div className="h-screen flex flex-col justify-start pt-6 px-4">
-        <Card className="w-full max-w-sm mx-auto">
-          <CardHeader>
-            <CardDescription className="text-lg leading-relaxed">
-              For the next{" "}
-              <strong className="text-foreground font-bold">3 days</strong>,
-              I'll send you{" "}
-              <strong className="text-foreground font-bold">
-                3 matched jobs
-              </strong>{" "}
-              every morning — with a tailored resume built for each one.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" size="lg" className="w-full rounded-2xl">
-              Okay! Let's start!
-            </Button>
-          </CardContent>
-        </Card>
+      {/* Section 2 — pulled up by PEEK_PX so card 2 peeks at the bottom initially */}
+      <div
+        className="flex items-start justify-center px-4"
+        style={{ marginTop: -PEEK_PX, paddingTop: 0, minHeight: "100vh" }}
+      >
+        <div ref={card2Ref} className="w-full max-w-sm">
+          <Card>
+            <CardHeader>
+              <CardDescription className="text-lg leading-relaxed">
+                For the next{" "}
+                <strong className="text-foreground font-bold">3 days</strong>,
+                I'll send you{" "}
+                <strong className="text-foreground font-bold">
+                  3 matched jobs
+                </strong>{" "}
+                every morning — with a tailored resume built for each one.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full rounded-2xl"
+              >
+                Okay! Let's start!
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
