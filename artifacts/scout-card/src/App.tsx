@@ -12,8 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 
 const queryClient = new QueryClient();
-
-const PEEK_PX = 180;
 const MAX_BLUR = 4;
 
 function ScoutApp() {
@@ -21,27 +19,39 @@ function ScoutApp() {
   const card2Ref = useRef<HTMLDivElement>(null);
   const card3Ref = useRef<HTMLDivElement>(null);
 
-  // Two reveal targets: card2 center, card3 center
+  // Peek = half the card's own height, measured after first render
+  const [peek2, setPeek2] = useState(0);
+  const [peek3, setPeek3] = useState(0);
+
+  // Reveal scroll targets (computed after peek offsets are applied)
   const reveal1Ref = useRef(0);
   const reveal2Ref = useRef(0);
 
-  // Unified progress 0→1 (card1→card2) then 1→2 (card2→card3)
   const [scrollProgress, setScrollProgress] = useState(0);
 
+  // Phase 1 — measure card heights to derive peek amounts
   useLayoutEffect(() => {
-    const container = containerRef.current;
-    const card2 = card2Ref.current;
-    const card3 = card3Ref.current;
-    if (!container || !card2 || !card3) return;
-
-    const vh = container.clientHeight;
-
-    reveal1Ref.current =
-      card2.offsetTop + card2.offsetHeight / 2 - vh / 2;
-    reveal2Ref.current =
-      card3.offsetTop + card3.offsetHeight / 2 - vh / 2;
+    const c2 = card2Ref.current;
+    const c3 = card3Ref.current;
+    if (!c2 || !c3) return;
+    setPeek2(c2.offsetHeight / 2);
+    setPeek3(c3.offsetHeight / 2);
   }, []);
 
+  // Phase 2 — after peek offsets are applied, compute reveal targets
+  useLayoutEffect(() => {
+    if (peek2 === 0 || peek3 === 0) return;
+    const container = containerRef.current;
+    const c2 = card2Ref.current;
+    const c3 = card3Ref.current;
+    if (!container || !c2 || !c3) return;
+
+    const vh = container.clientHeight;
+    reveal1Ref.current = c2.offsetTop + c2.offsetHeight / 2 - vh / 2;
+    reveal2Ref.current = c3.offsetTop + c3.offsetHeight / 2 - vh / 2;
+  }, [peek2, peek3]);
+
+  // Scroll listener — progress 0→1→2 across all three cards
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -64,7 +74,6 @@ function ScoutApp() {
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // blur helpers — active card = 0px, neighbouring cards = MAX_BLUR
   const blur1 = Math.min(scrollProgress, 1) * MAX_BLUR;
   const blur2 = Math.abs(scrollProgress - 1) * MAX_BLUR;
   const blur3 = Math.max(0, 2 - scrollProgress) * MAX_BLUR;
@@ -75,9 +84,8 @@ function ScoutApp() {
     willChange: "filter",
   });
 
-  const scrollTo = (target: number) => {
+  const scrollTo = (target: number) =>
     containerRef.current?.scrollTo({ top: target, behavior: "smooth" });
-  };
 
   return (
     <div
@@ -118,10 +126,10 @@ function ScoutApp() {
         </div>
       </div>
 
-      {/* ── Card 2 ── peeks PEEK_PX from bottom at scrollTop=0 */}
+      {/* ── Card 2 ── 50% visible when card 1 is active */}
       <div
         className="flex items-start justify-center px-4"
-        style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
+        style={{ marginTop: -peek2, minHeight: "100vh" }}
       >
         <div ref={card2Ref} className="w-full max-w-sm">
           <div style={cardStyle(blur2)}>
@@ -158,10 +166,10 @@ function ScoutApp() {
         </div>
       </div>
 
-      {/* ── Card 3 ── peeks PEEK_PX from bottom when card 2 is active */}
+      {/* ── Card 3 ── 50% visible when card 2 is active */}
       <div
         className="flex items-start justify-center px-4"
-        style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
+        style={{ marginTop: -peek3, minHeight: "100vh" }}
       >
         <div ref={card3Ref} className="w-full max-w-sm">
           <div style={cardStyle(blur3)}>
@@ -180,11 +188,7 @@ function ScoutApp() {
                   alt="Drop your resume"
                   className="w-40 h-40 object-contain"
                 />
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full rounded-2xl"
-                >
+                <Button variant="outline" size="lg" className="w-full rounded-2xl">
                   Upload resume
                 </Button>
               </CardContent>
