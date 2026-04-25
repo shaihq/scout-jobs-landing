@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 const queryClient = new QueryClient();
 
 const PEEK_PX = 180;
-const MAX_BLUR = 2;
+const MAX_BLUR = 4;
 
 function ScoutApp() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -22,7 +22,6 @@ function ScoutApp() {
   const revealScrollTopRef = useRef(0);
   const [revealed, setRevealed] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [card2Active, setCard2Active] = useState(false);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -30,10 +29,13 @@ function ScoutApp() {
     if (!container || !card2) return;
 
     const viewportH = container.clientHeight;
-    revealScrollTopRef.current =
-      card2.offsetTop + card2.offsetHeight / 2 - viewportH / 2;
+    const card2Top = card2.offsetTop;
+    const card2H = card2.offsetHeight;
+
+    revealScrollTopRef.current = card2Top + card2H / 2 - viewportH / 2;
   }, []);
 
+  // Track scroll progress 0→1 between the two card centers
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -49,13 +51,6 @@ function ScoutApp() {
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Trigger card 2 bounce once it's fully in view
-  useEffect(() => {
-    if (!card2Active && scrollProgress >= 0.97) {
-      setCard2Active(true);
-    }
-  }, [scrollProgress, card2Active]);
-
   const handleReveal = () => {
     const container = containerRef.current;
     if (!container || revealed) return;
@@ -63,13 +58,15 @@ function ScoutApp() {
     container.scrollTo({ top: revealScrollTopRef.current, behavior: "smooth" });
   };
 
-  const card1BlurStyle = {
+  // Card 1: sharp → blurred as we scroll away
+  const card1Style = {
     filter: `blur(${scrollProgress * MAX_BLUR}px)`,
     transition: "filter 0.05s linear",
     willChange: "filter",
   };
 
-  const card2BlurStyle = {
+  // Card 2: blurred → sharp as it comes into focus
+  const card2Style = {
     filter: `blur(${(1 - scrollProgress) * MAX_BLUR}px)`,
     transition: "filter 0.05s linear",
     willChange: "filter",
@@ -87,18 +84,50 @@ function ScoutApp() {
         scrollbarWidth: "none",
       }}
     >
-      {/* Section 1 — card 1 centered at scrollTop=0, bounces in on mount */}
+      {/* Section 1 — card 1 centered at scrollTop=0 */}
       <div className="h-screen flex items-center justify-center px-4">
-        <div style={card1BlurStyle} className="w-full max-w-sm">
-          {/* key forces remount → re-triggers animation each time card1 is "active" */}
-          <div key="card1" className="card-bounce">
+        <div style={card1Style} className="w-full max-w-sm">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-3xl font-bold leading-tight">
+                Hey, I'm Scout —<br />your AI job agent.
+              </CardTitle>
+              <CardDescription className="text-base mt-2">
+                I scan thousands of jobs so you don't have to.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full rounded-2xl"
+                onClick={handleReveal}
+                style={{ pointerEvents: scrollProgress > 0.5 ? "none" : "auto" }}
+              >
+                WTF are you talking about?
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Section 2 — pulled up by PEEK_PX so card 2 peeks at the bottom */}
+      <div
+        className="flex items-start justify-center px-4"
+        style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
+      >
+        <div ref={card2Ref} className="w-full max-w-sm">
+          <div style={card2Style}>
             <Card>
               <CardHeader>
-                <CardTitle className="text-3xl font-bold leading-tight">
-                  Hey, I'm Scout —<br />your AI job agent.
-                </CardTitle>
-                <CardDescription className="text-base mt-2">
-                  I scan thousands of jobs so you don't have to.
+                <CardDescription className="text-lg leading-relaxed">
+                  For the next{" "}
+                  <strong className="text-foreground font-bold">3 days</strong>,
+                  I'll send you{" "}
+                  <strong className="text-foreground font-bold">
+                    3 matched jobs
+                  </strong>{" "}
+                  every morning — with a tailored resume built for each one.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -106,51 +135,11 @@ function ScoutApp() {
                   variant="outline"
                   size="lg"
                   className="w-full rounded-2xl"
-                  onClick={handleReveal}
-                  style={{
-                    pointerEvents: scrollProgress > 0.5 ? "none" : "auto",
-                  }}
                 >
-                  WTF are you talking about?
+                  Okay! Let's start!
                 </Button>
               </CardContent>
             </Card>
-          </div>
-        </div>
-      </div>
-
-      {/* Section 2 — pulled up so card 2 peeks, bounces in when it reaches center */}
-      <div
-        className="flex items-start justify-center px-4"
-        style={{ marginTop: -PEEK_PX, minHeight: "100vh" }}
-      >
-        <div ref={card2Ref} className="w-full max-w-sm">
-          <div style={card2BlurStyle}>
-            {/* key swap triggers the bounce animation exactly once when card2 arrives */}
-            <div key={card2Active ? "card2-active" : "card2-peek"} className={card2Active ? "card-bounce" : ""}>
-              <Card>
-                <CardHeader>
-                  <CardDescription className="text-lg leading-relaxed">
-                    For the next{" "}
-                    <strong className="text-foreground font-bold">3 days</strong>
-                    , I'll send you{" "}
-                    <strong className="text-foreground font-bold">
-                      3 matched jobs
-                    </strong>{" "}
-                    every morning — with a tailored resume built for each one.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="w-full rounded-2xl"
-                  >
-                    Okay! Let's start!
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
           </div>
         </div>
       </div>
