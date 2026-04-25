@@ -61,17 +61,15 @@ function ScoutApp() {
   // Card 1: sharp → blurred as we scroll away
   const card1Style = {
     filter: `blur(${scrollProgress * MAX_BLUR}px)`,
-    opacity: 1 - scrollProgress * 0.45,
-    transition: "filter 0.05s linear, opacity 0.05s linear",
-    willChange: "filter, opacity",
+    transition: "filter 0.05s linear",
+    willChange: "filter",
   };
 
   // Card 2: blurred → sharp as it comes into focus
   const card2Style = {
     filter: `blur(${(1 - scrollProgress) * MAX_BLUR}px)`,
-    opacity: 0.55 + scrollProgress * 0.45,
-    transition: "filter 0.05s linear, opacity 0.05s linear",
-    willChange: "filter, opacity",
+    transition: "filter 0.05s linear",
+    willChange: "filter",
   };
 
   return (
